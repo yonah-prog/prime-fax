@@ -1,8 +1,22 @@
 import { db } from "@/lib/db"
-import { coverSheetTemplates } from "@/lib/db/schema"
+import { companies, coverSheetTemplates, phoneNumbers } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import { generateCoverSheet } from "@/lib/cover-sheet"
 import { renderTrdxToPdf } from "@/lib/trdx"
+import { toE164 } from "@/lib/phone"
+
+/** The company that owns a sending line, if the line is linked to one. */
+async function companyForLine(fromNumber: string) {
+  const e164 = toE164(fromNumber) ?? fromNumber
+  if (!e164) return null
+  const [row] = await db
+    .select({ name: companies.name, logoUrl: companies.logoUrl, contactInfo: companies.contactInfo })
+    .from(phoneNumbers)
+    .innerJoin(companies, eq(companies.id, phoneNumbers.companyId))
+    .where(eq(phoneNumbers.number, e164))
+    .limit(1)
+  return row ?? null
+}
 
 export interface CoverInput {
   coverSheetTemplateId?: string | null
@@ -31,6 +45,10 @@ export interface CoverResult {
  * the preview is exactly what gets sent. A template's uploaded design file is
  * preferred (PDF used as-is, TRDX rendered in-process); otherwise the standard
  * cover sheet is generated from the text fields.
+ *
+ * The generated sheet's letterhead comes from the sending line's company: its
+ * logo, or its name as text when it has no logo. A template's own logo, if
+ * set, takes precedence. Lines with no company use the sender name as text.
  */
 export async function buildCoverSheet(input: CoverInput): Promise<CoverResult> {
   let resolvedFromName = input.fromName
@@ -48,6 +66,9 @@ export async function buildCoverSheet(input: CoverInput): Promise<CoverResult> {
       if (coverTemplate.contactInfo) contactInfo = coverTemplate.contactInfo
     }
   }
+
+  const company = await companyForLine(input.fromNumber).catch(() => null)
+  if (!contactInfo && company?.contactInfo) contactInfo = company.contactInfo
 
   let coverBytes: Uint8Array | null = null
   if (coverTemplate?.fileUrl) {
@@ -94,12 +115,12 @@ export async function buildCoverSheet(input: CoverInput): Promise<CoverResult> {
   }
 
   if (!coverBytes) {
-    // For the generated cover sheet, pull the template's logo (if any) so it
-    // appears at the top of the page.
+    // Letterhead logo: the template's own logo if it has one, else the company's.
     let logoBytes: Uint8Array | null = null
-    if (coverTemplate?.logoUrl) {
+    const logoUrl = coverTemplate?.logoUrl || company?.logoUrl
+    if (logoUrl) {
       try {
-        const res = await fetch(coverTemplate.logoUrl)
+        const res = await fetch(logoUrl)
         if (res.ok) logoBytes = new Uint8Array(await res.arrayBuffer())
       } catch {
         logoBytes = null
@@ -117,6 +138,7 @@ export async function buildCoverSheet(input: CoverInput): Promise<CoverResult> {
       date: input.date,
       pages: input.pageCount ?? null,
       logoBytes,
+      companyName: company?.name ?? null,
     })
   }
 

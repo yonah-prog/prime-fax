@@ -78,6 +78,13 @@
       "when": 1795392000000,
       "tag": "0010_portal_drive_folder",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795478400000,
+      "tag": "0012_companies",
+      "breakpoints": true
     }
   ]
 }

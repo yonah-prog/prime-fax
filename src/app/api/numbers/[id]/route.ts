@@ -11,7 +11,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
   const { id } = await params
   const body = await req.json()
-  const { label, isDefault, deptName, coverSheetTemplateId, inboundDriveFolder, portalDriveFolderId, forwardToNumber, notifyEmail } = body
+  const { label, isDefault, deptName, coverSheetTemplateId, companyId, inboundDriveFolder, portalDriveFolderId, forwardToNumber, notifyEmail } = body
 
   if (isDefault) {
     await db.update(phoneNumbers).set({ isDefault: false })
@@ -22,6 +22,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (isDefault !== undefined) set.isDefault = !!isDefault
   if (deptName !== undefined) set.deptName = deptName?.trim() || null
   if (coverSheetTemplateId !== undefined) set.coverSheetTemplateId = coverSheetTemplateId || null
+  if (companyId !== undefined) set.companyId = companyId || null
   if (inboundDriveFolder !== undefined) set.inboundDriveFolder = inboundDriveFolder?.trim() || null
   if (portalDriveFolderId !== undefined) set.portalDriveFolderId = portalDriveFolderId?.trim() || null
   if (forwardToNumber !== undefined) set.forwardToNumber = forwardToNumber?.trim() || null

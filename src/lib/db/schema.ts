@@ -48,6 +48,22 @@ export const coverSheetTemplates = pgTable("cover_sheet_templates", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })
 
+// A company (practice / brand) that owns one or more fax lines. Its logo and
+// name head the standard cover sheet for every line linked to it; a company
+// with no logo gets its name set as a text letterhead instead.
+export const companies = pgTable("companies", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
+  // Fax-safe (1-bit, trimmed, 300 dpi) logo actually drawn on cover sheets.
+  logoUrl: text("logo_url"),
+  // The file as uploaded, kept so the fax-safe version can be regenerated.
+  logoSourceUrl: text("logo_source_url"),
+  // Optional letterhead lines under the logo (address, phone, website).
+  contactInfo: text("contact_info"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+})
+
 export const phoneNumbers = pgTable("phone_numbers", {
   id: uuid("id").primaryKey().defaultRandom(),
   number: text("number").notNull().unique(),
@@ -58,6 +74,7 @@ export const phoneNumbers = pgTable("phone_numbers", {
   active: boolean("active").default(true).notNull(),
   isDefault: boolean("is_default").default(false).notNull(),
   coverSheetTemplateId: uuid("cover_sheet_template_id").references(() => coverSheetTemplates.id, { onDelete: "set null" }),
+  companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
   googleDriveFolder: text("google_drive_folder"),
   inboundDriveFolder: text("inbound_drive_folder"),
   // Google Drive folder ID (not name) in the shared portal Drive account. When set,
@@ -152,6 +169,7 @@ export type User = typeof users.$inferSelect
 export type Fax = typeof faxes.$inferSelect
 export type PhoneNumber = typeof phoneNumbers.$inferSelect
 export type CoverSheetTemplate = typeof coverSheetTemplates.$inferSelect
+export type Company = typeof companies.$inferSelect
 export type Contact = typeof contacts.$inferSelect
 export type BlockedNumber = typeof blockedNumbers.$inferSelect
 export type AuditLog = typeof auditLogs.$inferSelect
