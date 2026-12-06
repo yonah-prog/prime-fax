@@ -15,12 +15,18 @@ interface NumberWithCounts {
   active: boolean
   isDefault: boolean
   coverSheetTemplateId?: string | null
+  companyId?: string | null
   inboundDriveFolder?: string | null
   forwardToNumber?: string | null
   notifyEmail?: string | null
   createdAt: Date
   numUsersAssigned: number
   numUsersCanAccess: number
+}
+
+interface CompanyOption {
+  id: string
+  name: string
 }
 
 interface TemplateOption {
@@ -67,6 +73,10 @@ export default function NumberManager() {
   // Inline cover-sheet template assignment (per row)
   const [savingCoverId, setSavingCoverId] = useState<string | null>(null)
 
+  // Company (letterhead logo/name) per line
+  const [companies, setCompanies] = useState<CompanyOption[]>([])
+  const [savingCompanyId, setSavingCompanyId] = useState<string | null>(null)
+
   // User assignment panel
   const [selectedNumber, setSelectedNumber] = useState<NumberWithCounts | null>(null)
   const [numberUsers, setNumberUsers] = useState<UserRow[]>([])
@@ -105,6 +115,12 @@ export default function NumberManager() {
   useEffect(() => {
     fetch("/api/templates").then((r) => r.json()).then((data) => {
       if (Array.isArray(data)) setTemplates(data.map((t: { id: string; name: string; isDefault: boolean }) => ({ id: t.id, name: t.name, isDefault: t.isDefault })))
+    }).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    fetch("/api/companies").then((r) => r.json()).then((data) => {
+      if (Array.isArray(data)) setCompanies(data.map((c: CompanyOption) => ({ id: c.id, name: c.name })))
     }).catch(() => {})
   }, [])
 
@@ -205,6 +221,17 @@ export default function NumberManager() {
       body: JSON.stringify({ deptName: editDept.trim() || null }),
     })
     setEditingDeptId(null)
+    await load()
+  }
+
+  async function saveCompanyInline(id: string, value: string) {
+    setSavingCompanyId(id)
+    await fetch(`/api/numbers/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ companyId: value || null }),
+    })
+    setSavingCompanyId(null)
     await load()
   }
 
@@ -388,6 +415,7 @@ export default function NumberManager() {
                   <th className="px-5 py-3">Number</th>
                   <th className="px-5 py-3">Label</th>
                   <th className="px-5 py-3">Dept</th>
+                  <th className="px-5 py-3">Company</th>
                   <th className="px-5 py-3">Cover Sheet</th>
                   <th className="px-5 py-3">Users Assigned</th>
                   <th className="px-5 py-3">Users w/ Access</th>
@@ -450,6 +478,20 @@ export default function NumberManager() {
                             {n.deptName || <span className="text-gray-300 italic">Add dept</span>}
                           </button>
                         )}
+                      </td>
+                      {/* Company column — sets the cover sheet letterhead */}
+                      <td className="px-5 py-3" onClick={(e) => e.stopPropagation()}>
+                        <select
+                          value={n.companyId ?? ""}
+                          onChange={(e) => saveCompanyInline(n.id, e.target.value)}
+                          disabled={savingCompanyId === n.id}
+                          className="text-xs border border-gray-200 rounded px-2 py-1 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 max-w-[180px]"
+                        >
+                          <option value="">{companies.length === 0 ? "No companies yet" : "— None —"}</option>
+                          {companies.map((c) => (
+                            <option key={c.id} value={c.id}>{c.name}</option>
+                          ))}
+                        </select>
                       </td>
                       {/* Cover Sheet column */}
                       <td className="px-5 py-3" onClick={(e) => e.stopPropagation()}>

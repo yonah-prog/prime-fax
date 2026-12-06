@@ -46,6 +46,7 @@ const sections: Section[] = [
       { href: "/admin/billing", label: "Billing & Usage" },
       { href: "/admin/users", label: "Add / Manage Users" },
       { href: "/numbers", label: "Numbers & Caller ID" },
+      { href: "/companies", label: "Companies & Logos" },
       { href: "/templates", label: "Cover Sheets" },
       { href: "/number-transfer", label: "Number Transfer", alert: true },
       { href: "/admin/spam", label: "Spam Filter" },

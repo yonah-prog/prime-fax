@@ -20,6 +20,7 @@ export async function GET() {
       active: phoneNumbers.active,
       isDefault: phoneNumbers.isDefault,
       coverSheetTemplateId: phoneNumbers.coverSheetTemplateId,
+      companyId: phoneNumbers.companyId,
       inboundDriveFolder: phoneNumbers.inboundDriveFolder,
       forwardToNumber: phoneNumbers.forwardToNumber,
       notifyEmail: phoneNumbers.notifyEmail,
