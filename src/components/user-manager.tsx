@@ -16,13 +16,19 @@ interface NumberOption {
   isDefault: boolean
 }
 
+interface CompanyOption {
+  id: string
+  name: string
+}
+
 interface Props {
   initial: SafeUser[]
   currentUserId: string
   numbers: NumberOption[]
+  companies?: CompanyOption[]
 }
 
-export default function UserManager({ initial, currentUserId, numbers }: Props) {
+export default function UserManager({ initial, currentUserId, numbers, companies = [] }: Props) {
   const [users, setUsers] = useState<SafeUser[]>(initial)
   const [form, setForm] = useState({ name: "", email: "", role: "staff" })
   const [error, setError] = useState<string | null>(null)
@@ -170,7 +176,7 @@ export default function UserManager({ initial, currentUserId, numbers }: Props) 
           <div className="overflow-x-auto">
             {/* min-width forces the 12-column table to keep its natural width so
                 the wrapper scrolls horizontally instead of squishing/cutting columns */}
-            <table className="w-full min-w-[1100px] text-sm">
+            <table className="w-full min-w-[1250px] text-sm">
               <thead>
                 <tr className="border-b border-gray-100 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">
                   <th className="px-4 pb-3 pt-4 whitespace-nowrap">Name</th>
@@ -183,6 +189,7 @@ export default function UserManager({ initial, currentUserId, numbers }: Props) 
                   <th className="px-4 pb-3 pt-4 text-center whitespace-nowrap">2FA</th>
                   <th className="px-4 pb-3 pt-4 text-center whitespace-nowrap">Lock</th>
                   <th className="px-4 pb-3 pt-4 whitespace-nowrap">Assigned #</th>
+                  <th className="px-4 pb-3 pt-4 whitespace-nowrap">Company</th>
                   <th className="px-4 pb-3 pt-4 whitespace-nowrap">Num Access</th>
                   <th className="px-4 pb-3 pt-4" />
                 </tr>
@@ -211,7 +218,7 @@ export default function UserManager({ initial, currentUserId, numbers }: Props) 
                     return (
                       <Fragment key={key ?? "unassigned"}>
                         <tr className="bg-gray-50 border-b border-gray-100">
-                          <td colSpan={12} className="px-4 py-1.5">
+                          <td colSpan={13} className="px-4 py-1.5">
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
                                 {numInfo ? (numInfo.label ?? numInfo.number) : "Unassigned"}
@@ -345,6 +352,20 @@ export default function UserManager({ initial, currentUserId, numbers }: Props) 
                             <option key={n.id} value={n.id}>
                               {n.label ?? n.number}
                             </option>
+                          ))}
+                        </select>
+                      </td>
+
+                      {/* Company */}
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <select
+                          value={user.companyId ?? ""}
+                          onChange={(e) => updateUser(user.id, { companyId: e.target.value || null })}
+                          className="text-xs border border-gray-200 rounded px-2 py-1 bg-white focus:outline-none max-w-[160px]"
+                        >
+                          <option value="">— none —</option>
+                          {companies.map((co) => (
+                            <option key={co.id} value={co.id}>{co.name}</option>
                           ))}
                         </select>
                       </td>

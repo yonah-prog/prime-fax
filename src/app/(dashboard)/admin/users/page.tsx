@@ -1,6 +1,6 @@
 import { auth } from "@/auth"
 import { db } from "@/lib/db"
-import { users, phoneNumbers } from "@/lib/db/schema"
+import { users, phoneNumbers, companies } from "@/lib/db/schema"
 import { desc, asc } from "drizzle-orm"
 import UserManager from "@/components/user-manager"
 
@@ -16,6 +16,7 @@ export default async function UsersPage() {
     where: (t, { eq }) => eq(t.active, true),
     orderBy: [desc(phoneNumbers.isDefault), asc(phoneNumbers.createdAt)],
   })
+  const allCompanies = await db.query.companies.findMany({ orderBy: [asc(companies.name)] })
 
   return (
     <div className="max-w-6xl">
@@ -29,6 +30,7 @@ export default async function UsersPage() {
           label: n.label,
           isDefault: n.isDefault,
         }))}
+        companies={allCompanies.map((c) => ({ id: c.id, name: c.name }))}
       />
     </div>
   )

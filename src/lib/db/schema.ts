@@ -12,6 +12,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   role: userRoleEnum("role").notNull().default("staff"),
+  companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
   notifyInbound: boolean("notify_inbound").default(true).notNull(),
   notifyEmail: text("notify_email"),
   googleAccessToken: text("google_access_token"),

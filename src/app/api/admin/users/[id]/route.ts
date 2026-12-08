@@ -32,6 +32,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   const updates: Record<string, unknown> = {}
   if (body.assignedNumberId !== undefined) updates.assignedNumberId = body.assignedNumberId
+  if (body.companyId !== undefined) updates.companyId = body.companyId || null
   if (body.canViewInbound !== undefined) updates.canViewInbound = !!body.canViewInbound
   if (body.canViewAllSent !== undefined) updates.canViewAllSent = !!body.canViewAllSent
   if (body.canDelete !== undefined) updates.canDelete = !!body.canDelete
