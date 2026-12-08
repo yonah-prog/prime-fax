@@ -3,13 +3,12 @@
 import { useState, useEffect } from "react"
 import { showToast } from "@/components/toast"
 
-type Tab = "general" | "email" | "coversheet" | "companies"
+type Tab = "general" | "email" | "coversheet"
 
-const tabs: { id: Tab; label: string; adminOnly?: boolean }[] = [
+const tabs: { id: Tab; label: string }[] = [
   { id: "general", label: "General" },
   { id: "email", label: "Email & 💬" },
   { id: "coversheet", label: "Cover Sheet" },
-  { id: "companies", label: "Companies", adminOnly: true },
 ]
 
 const inputCls = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
@@ -399,74 +398,6 @@ function CoverSheetTab() {
 }
 
 // ─────────────────────────────────────────
-// Companies Tab (admin)
-// ─────────────────────────────────────────
-function CompaniesTab() {
-  const [list, setList] = useState<{ id: string; name: string }[]>([])
-  const [name, setName] = useState("")
-  const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
-
-  async function load() {
-    const r = await fetch("/api/companies")
-    if (r.ok) setList(await r.json())
-    setLoading(false)
-  }
-  useEffect(() => { load() }, [])
-
-  async function add(e: React.FormEvent) {
-    e.preventDefault()
-    const n = name.trim()
-    if (!n || busy) return
-    setBusy(true)
-    const r = await fetch("/api/companies", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: n }),
-    })
-    setBusy(false)
-    if (r.ok) { setName(""); showToast("Company added"); load() }
-    else { const d = await r.json().catch(() => ({})); showToast(d.error ?? "Failed to add company", "error") }
-  }
-
-  async function remove(id: string, nm: string) {
-    if (!confirm(`Delete company "${nm}"? Any users or fax lines under it will be unassigned.`)) return
-    const r = await fetch(`/api/companies/${id}`, { method: "DELETE" })
-    if (r.ok) { showToast("Company deleted"); load() }
-    else showToast("Failed to delete company", "error")
-  }
-
-  return (
-    <div className="max-w-xl">
-      <SectionHeader title="Companies" subtitle="Organizations that users and fax lines can be listed under. Assign users to a company on the Users page." />
-      <form onSubmit={add} className="flex gap-2 mb-5">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New company name" className={inputCls} />
-        <button type="submit" disabled={busy}
-          className="shrink-0 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium rounded-lg transition-colors">
-          {busy ? "Adding…" : "Add"}
-        </button>
-      </form>
-      {loading ? (
-        <div className="py-8 text-sm text-gray-400">Loading…</div>
-      ) : list.length === 0 ? (
-        <div className="py-8 text-sm text-gray-400">No companies yet. Add one above.</div>
-      ) : (
-        <ul className="divide-y divide-gray-100 border border-gray-200 rounded-lg overflow-hidden">
-          {list.map((c) => (
-            <li key={c.id} className="flex items-center justify-between px-4 py-3 bg-white">
-              <span className="text-sm font-medium text-gray-900">{c.name}</span>
-              <button onClick={() => remove(c.id, c.name)} className="text-xs text-red-600 hover:underline">Delete</button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="text-xs text-gray-400 mt-4">
-        To set a company&apos;s logo or letterhead for cover sheets, use the{" "}
-        <a href="/companies" className="text-blue-600 hover:underline">Companies &amp; Logos</a> page.
-      </p>
-    </div>
-  )
-}
-
-// ─────────────────────────────────────────
 // Change Password (shared)
 // ─────────────────────────────────────────
 function PasswordForm() {
@@ -530,24 +461,12 @@ function PasswordForm() {
 // ─────────────────────────────────────────
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<Tab>("general")
-  const [isAdmin, setIsAdmin] = useState(false)
-
-  // The Companies tab is admin-only.
-  useEffect(() => {
-    fetch("/api/settings/profile").then((r) => r.json()).then((d) => setIsAdmin(d?.role === "admin")).catch(() => {})
-  }, [])
-
-  const visibleTabs = tabs.filter((t) => !t.adminOnly || isAdmin)
 
   // Honor deep links from the sidebar (e.g. /settings?tab=email).
   useEffect(() => {
     const tab = new URLSearchParams(window.location.search).get("tab")
-    if (tab === "general" || tab === "email" || tab === "coversheet" || tab === "companies") setActiveTab(tab as Tab)
+    if (tab === "general" || tab === "email" || tab === "coversheet") setActiveTab(tab)
   }, [])
-
-  useEffect(() => {
-    if (activeTab === "companies" && !isAdmin) setActiveTab("general")
-  }, [activeTab, isAdmin])
 
   return (
     <div>
@@ -559,7 +478,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="flex mb-6 rounded-lg overflow-hidden border border-gray-200 w-fit">
-        {visibleTabs.map((t, i) => (
+        {tabs.map((t, i) => (
           <button
             key={t.id}
             onClick={() => setActiveTab(t.id)}
@@ -574,7 +493,6 @@ export default function SettingsPage() {
         {activeTab === "general" && <GeneralTab />}
         {activeTab === "email" && <EmailTab />}
         {activeTab === "coversheet" && <CoverSheetTab />}
-        {activeTab === "companies" && isAdmin && <CompaniesTab />}
       </div>
     </div>
   )
