@@ -1,10 +1,10 @@
 import { db } from "@/lib/db"
-import { faxes, blockedNumbers, phoneNumbers } from "@/lib/db/schema"
+import { faxes, blockedNumbers, phoneNumbers, driveFolders, phoneNumberDriveFolders } from "@/lib/db/schema"
 import { uploadToR2 } from "@/lib/storage"
 import { notifyFaxReceived } from "@/lib/email"
 import { verifyTelnyxWebhook } from "@/lib/telnyx-verify"
 import { uploadToDriveForAll } from "@/lib/google-drive"
-import { uploadToPortalDrive, portalFaxFileName } from "@/lib/portal-drive"
+import { uploadToPortalFolders, portalFaxFileName } from "@/lib/portal-drive"
 import { sendFax } from "@/lib/telnyx"
 import { toE164 } from "@/lib/phone"
 import { eq } from "drizzle-orm"
@@ -57,8 +57,16 @@ export async function POST(req: Request) {
     // Per-line config for this receiving number (inbound Drive folder + forwarding)
     const numberRecord = await db.query.phoneNumbers.findFirst({
       where: eq(phoneNumbers.number, toNumber),
-      columns: { inboundDriveFolder: true, portalDriveFolderId: true, forwardToNumber: true, notifyEmail: true },
+      columns: { id: true, inboundDriveFolder: true, forwardToNumber: true, notifyEmail: true },
     })
+    // Drive folders this line is checked into on the Google Drive Folders page.
+    const driveFolderIds = numberRecord
+      ? (await db
+          .select({ folderId: driveFolders.folderId })
+          .from(phoneNumberDriveFolders)
+          .innerJoin(driveFolders, eq(driveFolders.id, phoneNumberDriveFolders.driveFolderId))
+          .where(eq(phoneNumberDriveFolders.phoneNumberId, numberRecord.id))).map((r) => r.folderId)
+      : []
 
     let fileUrl = payload.media_url as string | undefined
     let inboundFile: { buffer: Buffer; contentType: string } | null = null
@@ -105,15 +113,11 @@ export async function POST(req: Request) {
     }).onConflictDoNothing({ target: faxes.telnyxFaxId })
       .returning({ id: faxes.id, createdAt: faxes.createdAt })
 
-    // Copy into the shared portal Drive folder configured for this line. Skipped on a
+    // Copy into every portal Drive folder this line is checked into. Skipped on a
     // duplicate webhook (no row inserted) so retries don't create duplicate files.
-    const portalFolderId = numberRecord?.portalDriveFolderId?.trim()
-    if (inserted && inboundFile && portalFolderId) {
-      try {
-        await uploadToPortalDrive(inboundFile.buffer, portalFaxFileName(toNumber, inserted.createdAt, inserted.id), portalFolderId, inboundFile.contentType)
-      } catch (e) {
-        console.error(`Portal Drive upload failed for fax ${inserted.id}:`, e instanceof Error ? e.message : e)
-      }
+    if (inserted && inboundFile && driveFolderIds.length) {
+      const results = await uploadToPortalFolders(inboundFile.buffer, portalFaxFileName(toNumber, inserted.createdAt, inserted.id), driveFolderIds, inboundFile.contentType)
+      for (const r of results.filter((r) => !r.ok)) console.error(`Portal Drive upload failed for fax ${inserted.id} → folder ${r.folderId}:`, r.error)
     }
 
     // Email notification — per-number address takes priority, falls back to global NOTIFY_EMAIL
