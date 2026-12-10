@@ -74,32 +74,6 @@ export function parseFolderInput(input: string): { id: string } | { name: string
   return { name: s }
 }
 
-/**
- * Folders the portal account can write into. It authorizes with the drive.file scope,
- * so this lists only folders this app created — the same set uploads can land in.
- */
-export async function listPortalFolders(): Promise<PortalFolder[]> {
-  const auth = getClient()
-  if (!auth) return []
-  const drive = google.drive({ version: "v3", auth })
-  const out: PortalFolder[] = []
-  let pageToken: string | undefined
-  do {
-    const res = await drive.files.list({
-      q: `mimeType='${FOLDER_MIME}' and trashed=false`,
-      fields: "nextPageToken, files(id,name)",
-      orderBy: "name",
-      pageSize: 200,
-      pageToken,
-      supportsAllDrives: true,
-      includeItemsFromAllDrives: true,
-    })
-    for (const f of res.data.files ?? []) if (f.id) out.push({ id: f.id, name: f.name ?? f.id, link: folderLink(f.id) })
-    pageToken = res.data.nextPageToken ?? undefined
-  } while (pageToken)
-  return out
-}
-
 /** Name and link of a folder by ID, or null if the portal account can't see it (or it's trashed). */
 export async function getPortalFolder(id: string): Promise<PortalFolder | null> {
   const auth = getClient()
@@ -115,37 +89,34 @@ export async function getPortalFolder(id: string): Promise<PortalFolder | null> 
 }
 
 /**
- * Turns the folder field into a folder uploads can actually write to:
- * - a link or ID must be a folder the portal account can already write to;
- * - a name reuses the portal folder with that name, or creates it.
+ * Creates a folder in the portal Drive account and, optionally, gives another Google
+ * account edit access, e.g. the account that picks faxes up into a CareTend queue.
+ * The folder is created by this app, so uploads (drive.file scope) can write to it.
  */
-export async function resolvePortalFolder(input: string): Promise<{ folder: PortalFolder } | { error: string }> {
+export async function createPortalFolder(name: string, shareWith?: string | null): Promise<PortalFolder> {
   const auth = getClient()
-  if (!auth) return { error: "The portal Google Drive account isn't connected (PORTAL_GOOGLE_* not set)." }
-  const parsed = parseFolderInput(input)
-
-  if ("id" in parsed) {
-    const folder = await getPortalFolder(parsed.id)
-    if (folder) return { folder }
-    return {
-      error:
-        "Faxes can't be saved to that folder: the fax portal's Drive account can only write to folders it created. " +
-        "Type a folder name instead and the folder will be created for you.",
-    }
-  }
-
-  const name = parsed.name
-  if (!name) return { error: "Enter a folder name or link." }
-  if (name.length > 200) return { error: "Folder name is too long." }
-  const existing = (await listPortalFolders()).find((f) => f.name.trim().toLowerCase() === name.toLowerCase())
-  if (existing) return { folder: existing }
-
+  if (!auth) throw new Error("The portal Google Drive account isn't connected (PORTAL_GOOGLE_* not set).")
   const drive = google.drive({ version: "v3", auth })
   const created = await drive.files.create({
     requestBody: { name, mimeType: FOLDER_MIME },
     fields: "id,name",
     supportsAllDrives: true,
   })
-  if (!created.data.id) return { error: "Google Drive didn't return the new folder." }
-  return { folder: { id: created.data.id, name: created.data.name ?? name, link: folderLink(created.data.id) } }
+  const id = created.data.id
+  if (!id) throw new Error("Google Drive didn't return the new folder.")
+  if (shareWith) {
+    await drive.permissions.create({
+      fileId: id,
+      requestBody: { type: "user", role: "writer", emailAddress: shareWith },
+      sendNotificationEmail: false,
+      supportsAllDrives: true,
+    })
+  }
+  return { id, name: created.data.name ?? name, link: folderLink(id) }
+}
+
+/** Uploads a received fax into every folder; one failing folder doesn't stop the others. */
+export async function uploadToPortalFolders(buf: Buffer, fileName: string, folderIds: string[], mimeType = "application/pdf") {
+  const results = await Promise.allSettled(folderIds.map((id) => uploadToPortalDrive(buf, fileName, id, mimeType)))
+  return results.map((r, i) => ({ folderId: folderIds[i], ok: r.status === "fulfilled", error: r.status === "rejected" ? String(r.reason?.message ?? r.reason) : null }))
 }

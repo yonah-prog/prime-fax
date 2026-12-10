@@ -80,6 +80,7 @@ export const phoneNumbers = pgTable("phone_numbers", {
   inboundDriveFolder: text("inbound_drive_folder"),
   // Google Drive folder ID (not name) in the shared portal Drive account. When set,
   // every inbound fax on this line is also uploaded there — see lib/portal-drive.ts.
+  // Deprecated: replaced by phone_number_drive_folders (0014). Kept, no longer read.
   portalDriveFolderId: text("portal_drive_folder_id"),
   forwardToNumber: text("forward_to_number"),
   notifyEmail: text("notify_email"),
@@ -165,6 +166,26 @@ export const userGroups = pgTable("user_groups", {
   groupId: uuid("group_id").notNull().references(() => groups.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [unique("ug_user_group").on(t.userId, t.groupId)])
+
+// Google Drive folders received faxes can be saved to (in the portal Drive account),
+// and which lines save to each. A line can save to several folders.
+export const driveFolders = pgTable("drive_folders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
+  folderId: text("folder_id").notNull().unique(),
+  // What the folder is for, e.g. "Picked up into the CareTend NY fax queue".
+  purpose: text("purpose"),
+  // The Google account this app shared the folder with when it created it.
+  sharedWith: text("shared_with"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+})
+
+export const phoneNumberDriveFolders = pgTable("phone_number_drive_folders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  phoneNumberId: uuid("phone_number_id").notNull().references(() => phoneNumbers.id, { onDelete: "cascade" }),
+  driveFolderId: uuid("drive_folder_id").notNull().references(() => driveFolders.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [unique("pndf_number_folder").on(t.phoneNumberId, t.driveFolderId)])
 
 export type User = typeof users.$inferSelect
 export type Fax = typeof faxes.$inferSelect
