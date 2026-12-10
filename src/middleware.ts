@@ -17,7 +17,7 @@ export default auth((req) => {
     return NextResponse.redirect(new URL("/send", req.url))
   }
 
-  const adminRoutes = ["/admin", "/numbers"]
+  const adminRoutes = ["/admin", "/numbers", "/drive-folders"]
   const isAdminRoute = adminRoutes.some((r) => pathname.startsWith(r))
   if (isLoggedIn && isAdminRoute) {
     const role = (req.auth as { user?: { role?: string } })?.user?.role
