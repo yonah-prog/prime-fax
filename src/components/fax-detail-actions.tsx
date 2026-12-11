@@ -15,15 +15,18 @@ interface Props {
     readAt: string | null
     notes: string | null
     toNumber: string
+    trashedAt: string | null
   }
+  canDelete: boolean
 }
 
-export default function FaxDetailActions({ fax }: Props) {
+export default function FaxDetailActions({ fax, canDelete }: Props) {
   const router = useRouter()
   const [retrying, setRetrying] = useState(false)
   const [notes, setNotes] = useState(fax.notes ?? "")
   const [savingNotes, setSavingNotes] = useState(false)
   const [isRead, setIsRead] = useState(!!fax.readAt)
+  const [trashing, setTrashing] = useState(false)
 
   // Auto-mark inbound faxes as read when detail page is opened
   useEffect(() => {
@@ -60,6 +63,28 @@ export default function FaxDetailActions({ fax }: Props) {
     router.refresh()
   }
 
+  // Soft delete: the fax goes to the Trash Bin (restorable there) and the move is audit-logged.
+  async function setTrashed(trash: boolean) {
+    setTrashing(true)
+    const res = await fetch(`/api/faxes/${fax.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: trash ? "trash" : "restore" }),
+    })
+    setTrashing(false)
+    if (!res.ok) {
+      showToast(trash ? "Could not move to trash" : "Could not restore", "error")
+      return
+    }
+    if (trash) {
+      showToast("Moved to trash. You can restore it from the Trash Bin.")
+      router.push(fax.direction === "inbound" ? "/inbox" : "/sent")
+    } else {
+      showToast("Restored")
+    }
+    router.refresh()
+  }
+
   async function saveNotes() {
     setSavingNotes(true)
     await fetch(`/api/faxes/${fax.id}`, {
@@ -93,6 +118,20 @@ export default function FaxDetailActions({ fax }: Props) {
           <button onClick={retry} disabled={retrying}
             className="text-xs px-3 py-1.5 rounded bg-amber-500 hover:bg-amber-600 text-white font-medium disabled:opacity-60">
             {retrying ? "Retrying…" : "Retry"}
+          </button>
+        )}
+
+        {canDelete && !fax.trashedAt && (
+          <button onClick={() => setTrashed(true)} disabled={trashing}
+            className="text-xs px-3 py-1.5 rounded border border-gray-200 bg-white hover:bg-red-50 text-red-600 font-medium disabled:opacity-60">
+            {trashing ? "Moving…" : "Move to Trash"}
+          </button>
+        )}
+
+        {canDelete && fax.trashedAt && (
+          <button onClick={() => setTrashed(false)} disabled={trashing}
+            className="text-xs px-3 py-1.5 rounded border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 font-medium disabled:opacity-60">
+            {trashing ? "Restoring…" : "Restore from Trash"}
           </button>
         )}
       </div>

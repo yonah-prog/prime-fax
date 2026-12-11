@@ -5,6 +5,7 @@ import { notFound } from "next/navigation"
 import Link from "next/link"
 import StatusBadge from "@/components/status-badge"
 import FaxDetailActions from "@/components/fax-detail-actions"
+import { getFaxAccess, canSeeFax } from "@/lib/fax-access"
 
 export const dynamic = "force-dynamic"
 
@@ -20,8 +21,10 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 
 export default async function FaxDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
+  const access = await getFaxAccess()
   const fax = await db.query.faxes.findFirst({ where: eq(faxes.id, id) })
-  if (!fax) notFound()
+  // Same visibility rule as the API: staff only see faxes for their own lines.
+  if (!fax || !canSeeFax(access, fax)) notFound()
 
   const backHref = fax.direction === "inbound" ? "/inbox" : fax.trashedAt ? "/trash" : "/sent"
   const backLabel = fax.direction === "inbound" ? "Inbox" : fax.trashedAt ? "Trash" : "Sent"
@@ -51,7 +54,8 @@ export default async function FaxDetailPage({ params }: { params: Promise<{ id: 
               readAt: fax.readAt?.toISOString() ?? null,
               notes: fax.notes,
               toNumber: fax.toNumber,
-            }} />
+              trashedAt: fax.trashedAt?.toISOString() ?? null,
+            }} canDelete={access.isAdmin || access.canDelete} />
           </div>
         </div>
 
