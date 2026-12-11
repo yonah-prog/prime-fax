@@ -198,3 +198,13 @@ export type AuditLog = typeof auditLogs.$inferSelect
 export type UserPhoneNumber = typeof userPhoneNumbers.$inferSelect
 export type Group = typeof groups.$inferSelect
 export type UserGroup = typeof userGroups.$inferSelect
+
+// One-time links for "Forgot password". Only a SHA-256 of the token is stored.
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+})

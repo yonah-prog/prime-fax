@@ -102,3 +102,35 @@ export async function notifyFaxReceived(fax: {
     console.error("[email] notifyFaxReceived error:", JSON.stringify(err?.response?.body ?? err?.message ?? e))
   }
 }
+
+export async function sendPasswordResetEmail(user: { name: string; email: string; link: string }): Promise<boolean> {
+  const key = process.env.SENDGRID_API_KEY
+  const from = process.env.SMTP_FROM ?? "Premier Fax <noreply@mailpremierhealth.com>"
+  if (!key) {
+    console.error("[email] SENDGRID_API_KEY is not set — skipping password reset email")
+    return false
+  }
+  sgMail.setApiKey(key)
+  try {
+    await sgMail.send({
+      to: user.email,
+      from,
+      subject: "Premier Fax — Set your password",
+      html: `
+        <div style="font-family:sans-serif;max-width:480px;color:#1a1a1a">
+          <h2 style="color:#1e3a6e">Set your Premier Fax password</h2>
+          <p>Hi ${user.name}, use the button below to set a password for <span style="font-family:monospace">${user.email}</span>.</p>
+          <p style="margin-top:16px">
+            <a href="${user.link}" style="background:#1e3a6e;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;display:inline-block">Set Password</a>
+          </p>
+          <p style="color:#666;font-size:13px">This link works once and expires in 24 hours. If you didn't ask for it, you can ignore this email.</p>
+        </div>
+      `,
+    })
+    return true
+  } catch (e: unknown) {
+    const err = e as { response?: { body?: unknown }; message?: string }
+    console.error("[email] SendGrid error (reset):", JSON.stringify(err?.response?.body ?? err?.message ?? e))
+    return false
+  }
+}
