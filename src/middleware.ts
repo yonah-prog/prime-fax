@@ -8,8 +8,9 @@ export default auth((req) => {
   const isLoggedIn = !!req.auth
   const { pathname } = req.nextUrl
   const isLoginPage = pathname === "/login"
+  const isPublicPage = isLoginPage || pathname === "/forgot-password" || pathname === "/reset-password"
 
-  if (!isLoggedIn && !isLoginPage) {
+  if (!isLoggedIn && !isPublicPage) {
     return NextResponse.redirect(new URL("/login", req.url))
   }
 
@@ -28,11 +29,11 @@ export default auth((req) => {
 })
 
 export const config = {
-  // Exclude auth/webhook/health APIs, the EHR machine-to-machine routes
+  // Exclude auth/password-reset/webhook/health APIs, the EHR machine-to-machine routes
   // (which validate Medplum JWTs themselves), Next internals, and static
   // asset files (by extension) so public assets like cover-sheet .trdx/.pdf
   // and the logo aren't redirected to /login.
   matcher: [
-    "/((?!api/auth|api/webhooks|api/health|api/ehr|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|ico|webp|woff2?|trdx|pdf|xml|txt)$).*)",
+    "/((?!api/auth|api/password-reset|api/webhooks|api/health|api/ehr|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|ico|webp|woff2?|trdx|pdf|xml|txt)$).*)",
   ],
 }
