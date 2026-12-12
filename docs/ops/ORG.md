@@ -17,13 +17,15 @@ Anything outside this repo is out of scope and goes back to the Chief of Staff.
 - Nothing is "in flight" unless it is in the ledger.
 
 ## Message rules (everyone, including the COO)
+Status reports go to the Chief of Staff session in this same shape. Approvals must be typed by Yonah in the COO session.
+
 1. **5 lines max** in chat. Long detail goes in a file under `docs/ops/reports/` and the message links it.
 2. Every message uses this shape:
    ```
    STATUS: one line
    DONE: ledger IDs closed
    IN PROGRESS: ledger IDs
-   NEEDS YOU: one decision, phrased as a yes/no question, or "none"
+   NEEDS YOU: items for Yonah only, each with the COO's recommendation, or "none"
    ```
 3. Refer to work by ledger ID (e.g. `PF-007`), not by re-describing it.
 4. One decision per message. If there are more, they wait in the ledger with status `needs-owner`.
