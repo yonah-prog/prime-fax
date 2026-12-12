@@ -1,14 +1,14 @@
 # prime-fax operating model
 
 ## Org
-Chief of Staff
+Yonah (owner)
 └── COO (prime-fax only: this repo and platform)
     ├── Director of Engineering — code health, build, schema/migrations, tests  (`.claude/agents/director-engineering.md`)
     ├── Director of Security & Compliance — HIPAA/PHI, auth, access, webhooks, audit  (`.claude/agents/director-security-compliance.md`)
     ├── Director of Platform & Reliability — Railway, cron, Telnyx/HumbleFax/Drive/S3/email/EHR  (`.claude/agents/director-platform-reliability.md`)
     └── Director of Product & UX — user flows, copy/branding, half-built features, roadmap  (`.claude/agents/director-product-ux.md`)
 
-Anything outside this repo is out of scope and goes back to the Chief of Staff.
+Anything outside this repo is out of scope and goes back to Yonah.
 
 ## How work is tracked: one ledger
 `docs/ops/LEDGER.md` is the single source of truth for work coming in and going out.
@@ -17,7 +17,7 @@ Anything outside this repo is out of scope and goes back to the Chief of Staff.
 - Nothing is "in flight" unless it is in the ledger.
 
 ## Message rules (everyone, including the COO)
-Status reports go to the Chief of Staff session in this same shape. Approvals must be typed by Yonah in the COO session.
+Status reports go to Yonah directly in the COO session, in this same shape. (The Chief of Staff role was shut down on 2026-12-12; do not message its sessions.) Approvals must be typed by Yonah in the COO session.
 
 1. **5 lines max** in chat. Long detail goes in a file under `docs/ops/reports/` and the message links it.
 2. Every message uses this shape:
