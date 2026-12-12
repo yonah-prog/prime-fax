@@ -4,6 +4,7 @@ Single list of work in and out. Newest at top. Rules: see `docs/ops/ORG.md`.
 
 | ID | Opened | Direction | From → To | Item | Owner | Status | Link |
 |----|--------|-----------|-----------|------|-------|--------|------|
+| PF-007 | 2026-12-12 | in | Chief of Staff → COO | Railway API access live (read-only OK; deploy/config/restart/delete need Yonah's yes). Added to Platform director charter | COO | done | .claude/agents/director-platform-reliability.md |
 | PF-006 | 2026-12-12 | in | Chief of Staff → COO | Reporting rule confirmed for all COOs: 5-line reports, one ledger, "Need" items carry a recommendation | COO | done | docs/ops/ORG.md |
 | PF-005 | 2026-12-12 | in/out | Chief of Staff (new session) → COO | Asked for top 3 decisions + blockers. Sent: PF-003, PF-002, Monday vs repo ledger | COO | done | — |
 | PF-004 | 2026-12-12 | in | Owner → COO | Messages too long; losing track of work in/out. Fix: this ledger + 5-line message rule | COO | done | docs/ops/ORG.md |
