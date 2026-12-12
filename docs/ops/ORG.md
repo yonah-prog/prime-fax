@@ -12,7 +12,7 @@ Anything outside this repo is out of scope and goes back to Yonah.
 
 ## How work is tracked: one ledger
 `docs/ops/LEDGER.md` is the single source of truth for work coming in and going out.
-- Every request that arrives (from the owner, the Chief of Staff, another session) gets a row **before** work starts.
+- Every request that arrives (from Yonah or another session) gets a row **before** work starts.
 - Every hand-off, report sent, PR opened or decision needed updates that row.
 - Nothing is "in flight" unless it is in the ledger.
 
