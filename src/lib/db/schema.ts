@@ -21,7 +21,7 @@ export const users = pgTable("users", {
   googleDriveFolder: text("google_drive_folder"),
   assignedNumberId: uuid("assigned_number_id"),
   canViewInbound: boolean("can_view_inbound").default(true).notNull(),
-  canViewAllSent: boolean("can_view_all_sent").default(true).notNull(),
+  canViewAllSent: boolean("can_view_all_sent").default(false).notNull(),
   canDelete: boolean("can_delete").default(false).notNull(),
   secureMode: boolean("secure_mode").default(false).notNull(),
   require2FA: boolean("require_2fa").default(false).notNull(),
