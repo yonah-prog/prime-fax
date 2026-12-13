@@ -43,6 +43,18 @@ export async function POST(req: Request) {
   }
 
   if (event_type === "fax.received") {
+    // Idempotency: Telnyx may deliver the same event more than once. If this fax
+    // is already recorded, acknowledge and skip every side effect (re-host, Drive
+    // uploads, notification email and — critically — the auto-forward, which
+    // would otherwise send a real second fax).
+    if (faxId) {
+      const already = await db.query.faxes.findFirst({
+        where: eq(faxes.telnyxFaxId, faxId),
+        columns: { id: true },
+      })
+      if (already) return NextResponse.json({ ok: true, duplicate: true })
+    }
+
     const fromNumber = (payload.from as string) ?? "Unknown"
 
     // Spam check — silently drop if sender is blocked
@@ -91,8 +103,6 @@ export async function POST(req: Request) {
           const contentType = res.headers.get("content-type") ?? "application/pdf"
           fileUrl = await uploadToR2(buffer, `inbound/${randomUUID()}.pdf`, contentType)
           inboundFile = { buffer, contentType }
-          const driveFileName = `Inbound-${fromNumber}-${new Date().toISOString().slice(0, 10)}.pdf`
-          uploadToDriveForAll(buffer, driveFileName, contentType, numberRecord?.inboundDriveFolder).catch((e) => console.error("Drive upload (inbound) failed:", e))
         } else {
           console.error(`Inbound media re-host skipped: fetch ${res.status} for ${new URL(fileUrl).host}`)
         }
@@ -113,9 +123,19 @@ export async function POST(req: Request) {
     }).onConflictDoNothing({ target: faxes.telnyxFaxId })
       .returning({ id: faxes.id, createdAt: faxes.createdAt })
 
-    // Copy into every portal Drive folder this line is checked into. Skipped on a
-    // duplicate webhook (no row inserted) so retries don't create duplicate files.
-    if (inserted && inboundFile && driveFolderIds.length) {
+    // The unique telnyx_fax_id is the authoritative claim on this event. No row
+    // back means a concurrent delivery of the same event won the insert after our
+    // lookup above — it owns the side effects, so stop here.
+    if (!inserted) return NextResponse.json({ ok: true, duplicate: true })
+
+    // Mirror to all connected Google Drives, into this line's inbound folder.
+    if (inboundFile) {
+      const driveFileName = `Inbound-${fromNumber}-${new Date().toISOString().slice(0, 10)}.pdf`
+      uploadToDriveForAll(inboundFile.buffer, driveFileName, inboundFile.contentType, numberRecord?.inboundDriveFolder).catch((e) => console.error("Drive upload (inbound) failed:", e))
+    }
+
+    // Copy into every portal Drive folder this line is checked into.
+    if (inboundFile && driveFolderIds.length) {
       const results = await uploadToPortalFolders(inboundFile.buffer, portalFaxFileName(toNumber, inserted.createdAt, inserted.id), driveFolderIds, inboundFile.contentType)
       for (const r of results.filter((r) => !r.ok)) console.error(`Portal Drive upload failed for fax ${inserted.id} → folder ${r.folderId}:`, r.error)
     }
