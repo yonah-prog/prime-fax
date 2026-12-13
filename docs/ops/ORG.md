@@ -32,3 +32,17 @@ Status reports go to Yonah directly in the COO session, in this same shape. (The
 
 ## Statuses
 `new` → `assigned` → `in-progress` → `review` → `done`; side states `needs-owner`, `blocked`, `dropped`.
+
+## Keeping the structure alive
+- The team is defined in the repo, so it exists in every clone: `.claude/agents/` (charters), `docs/ops/directors/` (each role's state), `docs/ops/LEDGER.md` (work).
+- `AGENTS.md` (loaded by every Claude Code session in this repo) points here, so any session starts knowing the structure.
+- Sessions are disposable. A role is "redeployed" by opening a new session and having it read the role's state file.
+
+## Redeploy on a local clone
+```bash
+git clone https://github.com/yonah-prog/prime-fax.git && cd prime-fax
+```
+```bash
+claude
+```
+Then in Claude Code: "You are the COO; read docs/ops/ORG.md and docs/ops/directors/coo.md and resume." To run a director, ask the COO to use it by name (for example `director-engineering`); Claude Code loads the agents from `.claude/agents/` automatically (`/agents` lists them).
