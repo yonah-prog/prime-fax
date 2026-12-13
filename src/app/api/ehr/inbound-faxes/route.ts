@@ -8,8 +8,10 @@ import { and, eq, isNull } from "drizzle-orm"
 // from the EHR browser, authenticated with the logged-in user's Medplum token.
 export const dynamic = "force-dynamic"
 
+// EHR_CORS_ORIGIN (optional) pins the allowed browser origin to the EHR's, e.g.
+// "https://ehr.example.com". Unset keeps the previous "*" so the EHR is not broken.
 const CORS: Record<string, string> = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": process.env.EHR_CORS_ORIGIN?.trim() || "*",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "authorization, content-type",
 }
