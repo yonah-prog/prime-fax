@@ -61,6 +61,9 @@ export const companies = pgTable("companies", {
   logoSourceUrl: text("logo_source_url"),
   // Optional letterhead lines under the logo (address, phone, website).
   contactInfo: text("contact_info"),
+  // File-name template for the Drive copies of faxes received on this company's
+  // lines, e.g. "{date}_{from10}_{id}". Null = built-in names. See lib/fax-file-name.ts.
+  driveFileNameTemplate: text("drive_file_name_template"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })
@@ -78,6 +81,8 @@ export const phoneNumbers = pgTable("phone_numbers", {
   companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
   googleDriveFolder: text("google_drive_folder"),
   inboundDriveFolder: text("inbound_drive_folder"),
+  // Overrides the company's Drive file-name template for this line. Null = use the company's.
+  driveFileNameTemplate: text("drive_file_name_template"),
   // Google Drive folder ID (not name) in the shared portal Drive account. When set,
   // every inbound fax on this line is also uploaded there — see lib/portal-drive.ts.
   // Deprecated: replaced by phone_number_drive_folders (0014). Kept, no longer read.

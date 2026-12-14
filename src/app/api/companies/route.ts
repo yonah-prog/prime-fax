@@ -16,6 +16,7 @@ export async function GET() {
       logoUrl: companies.logoUrl,
       logoSourceUrl: companies.logoSourceUrl,
       contactInfo: companies.contactInfo,
+      driveFileNameTemplate: companies.driveFileNameTemplate,
       lineCount: sql<number>`(SELECT COUNT(*) FROM phone_numbers WHERE phone_numbers.company_id = ${companies.id} AND phone_numbers.active)::int`,
     })
     .from(companies)

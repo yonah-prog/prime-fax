@@ -17,6 +17,7 @@ interface NumberWithCounts {
   coverSheetTemplateId?: string | null
   companyId?: string | null
   inboundDriveFolder?: string | null
+  driveFileNameTemplate?: string | null
   forwardToNumber?: string | null
   notifyEmail?: string | null
   createdAt: Date
@@ -95,6 +96,8 @@ export default function NumberManager() {
   const [inboundFolder, setInboundFolder] = useState<string>("")
   const [forwardTo, setForwardTo] = useState<string>("")
   const [notifyEmail, setNotifyEmail] = useState<string>("")
+  const [fileNameTemplate, setFileNameTemplate] = useState<string>("")
+  const [settingsError, setSettingsError] = useState("")
   const [savingSettings, setSavingSettings] = useState(false)
 
   // Account-level Google Drive connection (admin)
@@ -141,6 +144,8 @@ export default function NumberManager() {
     setSelectedNumber(number)
     setSelectedTemplateId(number.coverSheetTemplateId ?? "")
     setInboundFolder(number.inboundDriveFolder ?? "")
+    setFileNameTemplate(number.driveFileNameTemplate ?? "")
+    setSettingsError("")
     setForwardTo(number.forwardToNumber ?? "")
     setNotifyEmail(number.notifyEmail ?? "")
     setDetailTab("users")
@@ -170,15 +175,22 @@ export default function NumberManager() {
     const inboundVal = inboundFolder.trim() || null
     const forwardVal = forwardTo.trim() || null
     const notifyVal = notifyEmail.trim() || null
-    await fetch(`/api/numbers/${numberId}`, {
+    const templateVal = fileNameTemplate.trim() || null
+    setSettingsError("")
+    const res = await fetch(`/api/numbers/${numberId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ inboundDriveFolder: inboundVal, forwardToNumber: forwardVal, notifyEmail: notifyVal }),
+      body: JSON.stringify({ inboundDriveFolder: inboundVal, forwardToNumber: forwardVal, notifyEmail: notifyVal, driveFileNameTemplate: templateVal }),
     })
     setSavingSettings(false)
+    // Nothing is saved when the server rejects the request (e.g. a bad file name template).
+    if (!res.ok) {
+      setSettingsError((await res.json().catch(() => ({}))).error ?? "Couldn't save these settings")
+      return
+    }
     await load()
     if (selectedNumber) {
-      setSelectedNumber((prev) => prev ? { ...prev, inboundDriveFolder: inboundVal, forwardToNumber: forwardVal, notifyEmail: notifyVal } : prev)
+      setSelectedNumber((prev) => prev ? { ...prev, inboundDriveFolder: inboundVal, forwardToNumber: forwardVal, notifyEmail: notifyVal, driveFileNameTemplate: templateVal } : prev)
     }
   }
 
@@ -816,6 +828,25 @@ export default function NumberManager() {
                         className="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
                     </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1.5">Drive file name override</label>
+                      <p className="text-xs text-gray-500 mb-2">
+                        Optional. Names this line&apos;s received faxes differently from the rest of its company. Uses
+                        the same placeholders as the template on <a href="/companies" className="text-blue-600 hover:underline">Companies</a>.
+                      </p>
+                      <input
+                        type="text"
+                        value={fileNameTemplate}
+                        onChange={(e) => { setFileNameTemplate(e.target.value); setSettingsError("") }}
+                        maxLength={200}
+                        spellCheck={false}
+                        placeholder="Overrides the company's template. Blank = use the company's"
+                        className="w-full px-3 py-2 border border-gray-300 rounded text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                    </div>
+
+                    {settingsError && <p className="text-xs text-red-600">{settingsError}</p>}
 
                     {drive && drive.configured && !drive.connected && (
                       <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2">
