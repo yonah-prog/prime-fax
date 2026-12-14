@@ -1,5 +1,6 @@
 import { google } from "googleapis"
 import { Readable } from "stream"
+import { defaultFaxFileName } from "./fax-file-name"
 
 /**
  * Uploads to the shared Google Drive account that patient-messaging-portal uses
@@ -24,11 +25,13 @@ export function faxLineDigits(e164: string) {
   return d.length === 11 && d.startsWith("1") ? d.slice(1) : d
 }
 
-/** Fax_<line>_<YYYY-MM-DD_HHMMSS UTC>_<first 8 of fax id>.pdf — matches the backfill. */
+/**
+ * Fax_<line>_<YYYY-MM-DD_HHMMSS UTC>_<first 8 of fax id>.pdf — matches the backfill.
+ * @deprecated Name files with renderFaxFileName (lib/fax-file-name.ts), which applies
+ * the company's template and falls back to this name. Kept for scripts.
+ */
 export function portalFaxFileName(toNumber: string, receivedAt: Date, faxId: string) {
-  const iso = receivedAt.toISOString() // 2026-11-23T15:30:58.123Z
-  const stamp = `${iso.slice(0, 10)}_${iso.slice(11, 19).replace(/:/g, "")}`
-  return `Fax_${faxLineDigits(toNumber)}_${stamp}_${faxId.slice(0, 8)}.pdf`
+  return defaultFaxFileName({ destination: "portal", fromNumber: "", toNumber, receivedAt, faxId })
 }
 
 export async function uploadToPortalDrive(buf: Buffer, fileName: string, folderId: string, mimeType = "application/pdf") {

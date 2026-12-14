@@ -61,6 +61,9 @@ export const companies = pgTable("companies", {
   logoSourceUrl: text("logo_source_url"),
   // Optional letterhead lines under the logo (address, phone, website).
   contactInfo: text("contact_info"),
+  // File-name template for the Drive copies of faxes received on this company's
+  // lines, e.g. "{date}_{from10}_{id}". Null = built-in names. See lib/fax-file-name.ts.
+  driveFileNameTemplate: text("drive_file_name_template"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })
