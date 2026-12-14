@@ -81,6 +81,8 @@ export const phoneNumbers = pgTable("phone_numbers", {
   companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
   googleDriveFolder: text("google_drive_folder"),
   inboundDriveFolder: text("inbound_drive_folder"),
+  // Overrides the company's Drive file-name template for this line. Null = use the company's.
+  driveFileNameTemplate: text("drive_file_name_template"),
   // Google Drive folder ID (not name) in the shared portal Drive account. When set,
   // every inbound fax on this line is also uploaded there — see lib/portal-drive.ts.
   // Deprecated: replaced by phone_number_drive_folders (0014). Kept, no longer read.

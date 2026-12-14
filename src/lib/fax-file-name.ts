@@ -120,6 +120,22 @@ export function validateFaxFileNameTemplate(template: string | null | undefined)
   return null
 }
 
+/**
+ * The template that applies to a line: its own override, else its company's, else
+ * null (built-in names). Blank or invalid templates are skipped, so a bad line
+ * override falls through to the company's rather than to the default.
+ */
+export function effectiveFaxFileNameTemplate(
+  lineTemplate: string | null | undefined,
+  companyTemplate: string | null | undefined,
+): string | null {
+  for (const candidate of [lineTemplate, companyTemplate]) {
+    const t = (candidate ?? "").trim()
+    if (t && validateFaxFileNameTemplate(t) === null) return t
+  }
+  return null
+}
+
 function sanitizeBaseName(raw: string): string {
   // Whitespace first, so a tab or line break becomes a space rather than vanishing.
   let s = raw.replace(/\s+/g, " ").replace(CONTROL_RE, "").replace(ILLEGAL_RE, "").replace(/ +/g, " ").trim()

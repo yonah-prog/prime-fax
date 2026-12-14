@@ -5,7 +5,7 @@ import { notifyFaxReceived } from "@/lib/email"
 import { verifyTelnyxWebhook } from "@/lib/telnyx-verify"
 import { uploadToDriveForAll } from "@/lib/google-drive"
 import { uploadToPortalFolders } from "@/lib/portal-drive"
-import { renderFaxFileName, type FaxFileDestination } from "@/lib/fax-file-name"
+import { renderFaxFileName, effectiveFaxFileNameTemplate, type FaxFileDestination } from "@/lib/fax-file-name"
 import { sendFax } from "@/lib/telnyx"
 import { toE164 } from "@/lib/phone"
 import { eq } from "drizzle-orm"
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
     // Per-line config for this receiving number (inbound Drive folder + forwarding)
     const numberRecord = await db.query.phoneNumbers.findFirst({
       where: eq(phoneNumbers.number, toNumber),
-      columns: { id: true, inboundDriveFolder: true, forwardToNumber: true, notifyEmail: true, label: true, companyId: true },
+      columns: { id: true, inboundDriveFolder: true, forwardToNumber: true, notifyEmail: true, label: true, companyId: true, driveFileNameTemplate: true },
     })
     // The line's company sets how the Drive copies are named (lib/fax-file-name.ts).
     // A failed lookup must not lose the fax: fall back to the built-in names.
@@ -70,8 +70,10 @@ export async function POST(req: Request) {
       : undefined
     // Row id chosen up front so the Drive copy made before the insert can carry it.
     const rowId = randomUUID()
+    // Line override, else the company's template, else null (built-in names).
+    const driveFileNameTemplate = effectiveFaxFileNameTemplate(numberRecord?.driveFileNameTemplate, company?.driveFileNameTemplate)
     const driveFileNameFor = (destination: FaxFileDestination, at: Date) =>
-      renderFaxFileName(company?.driveFileNameTemplate, {
+      renderFaxFileName(driveFileNameTemplate, {
         destination, fromNumber, toNumber, receivedAt: at, pages: pageCount,
         companyName: company?.name, lineLabel: numberRecord?.label, faxId: rowId,
       })
@@ -133,7 +135,7 @@ export async function POST(req: Request) {
     // Copy into every portal Drive folder this line is checked into. Skipped on a
     // duplicate webhook (no row inserted) so retries don't create duplicate files.
     if (inserted && inboundFile && driveFolderIds.length) {
-      const results = await uploadToPortalFolders(inboundFile.buffer, driveFileNameFor("portal", company?.driveFileNameTemplate?.trim() ? receivedAt : inserted.createdAt), driveFolderIds, inboundFile.contentType)
+      const results = await uploadToPortalFolders(inboundFile.buffer, driveFileNameFor("portal", driveFileNameTemplate ? receivedAt : inserted.createdAt), driveFolderIds, inboundFile.contentType)
       for (const r of results.filter((r) => !r.ok)) console.error(`Portal Drive upload failed for fax ${inserted.id} → folder ${r.folderId}:`, r.error)
     }
 

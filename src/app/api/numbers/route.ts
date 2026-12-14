@@ -22,6 +22,7 @@ export async function GET() {
       coverSheetTemplateId: phoneNumbers.coverSheetTemplateId,
       companyId: phoneNumbers.companyId,
       inboundDriveFolder: phoneNumbers.inboundDriveFolder,
+      driveFileNameTemplate: phoneNumbers.driveFileNameTemplate,
       forwardToNumber: phoneNumbers.forwardToNumber,
       notifyEmail: phoneNumbers.notifyEmail,
       createdAt: phoneNumbers.createdAt,
