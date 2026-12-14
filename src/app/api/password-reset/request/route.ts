@@ -6,6 +6,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}))
   const email = typeof body?.email === "string" ? body.email : ""
   try {
+    // The outcome says whether the account exists. Never put it in the response.
     await requestPasswordReset(email)
   } catch (e) {
     console.error("[password-reset] request failed:", e instanceof Error ? e.message : e)

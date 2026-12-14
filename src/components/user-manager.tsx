@@ -36,6 +36,10 @@ export default function UserManager({ initial, currentUserId, numbers, companies
   const [resetId, setResetId] = useState<string | null>(null)
   const [resetPw, setResetPw] = useState("")
   const [resetError, setResetError] = useState<string | null>(null)
+  const [resetNotice, setResetNotice] = useState<string | null>(null)
+  const [resetSending, setResetSending] = useState(false)
+  const [resetManual, setResetManual] = useState(false)
+  const resetUser = resetId ? users.find((u) => u.id === resetId) ?? null : null
 
   // Number access panel
   const [selectedUser, setSelectedUser] = useState<SafeUser | null>(null)
@@ -98,6 +102,45 @@ export default function UserManager({ initial, currentUserId, numbers, companies
     setForm({ name: "", email: "", role: "staff" })
   }
 
+  function openReset(id: string) {
+    setResetId(id)
+    setResetPw("")
+    setResetError(null)
+    setResetNotice(null)
+    setResetManual(false)
+  }
+
+  function closeReset() {
+    setResetId(null)
+    setResetPw("")
+    setResetError(null)
+    setResetNotice(null)
+    setResetManual(false)
+  }
+
+  async function sendResetLink() {
+    setResetSending(true)
+    setResetError(null)
+    setResetNotice(null)
+    try {
+      const res = await fetch(`/api/admin/users/${resetId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sendResetLink: true }),
+      })
+      const data = await res.json().catch(() => null)
+      if (res.ok && data?.emailSent === true) {
+        setResetNotice("Reset link emailed. It works once and expires in 24 hours.")
+      } else {
+        setResetError(typeof data?.error === "string" ? data.error : "Failed to send the reset link.")
+      }
+    } catch {
+      setResetError("Failed to send the reset link. Check your connection and try again.")
+    } finally {
+      setResetSending(false)
+    }
+  }
+
   async function resetPassword() {
     if (!resetPw || resetPw.length < 8) {
       setResetError("Password must be at least 8 characters.")
@@ -109,9 +152,7 @@ export default function UserManager({ initial, currentUserId, numbers, companies
       body: JSON.stringify({ password: resetPw }),
     })
     if (!res.ok) { setResetError("Failed to reset password."); return }
-    setResetId(null)
-    setResetPw("")
-    setResetError(null)
+    closeReset()
   }
 
   async function removeUser(id: string) {
@@ -392,7 +433,7 @@ export default function UserManager({ initial, currentUserId, numbers, companies
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-3">
                           <button
-                            onClick={() => { setResetId(user.id); setResetPw(""); setResetError(null) }}
+                            onClick={() => openReset(user.id)}
                             className="text-xs text-blue-600 hover:underline"
                           >
                             Reset Password
@@ -482,28 +523,60 @@ export default function UserManager({ initial, currentUserId, numbers, companies
       {/* Reset password modal */}
       {resetId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-xl p-6 shadow-xl w-80">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">Reset Password</h3>
-            <input
-              type="password"
-              placeholder="New password (min 8 chars)"
-              value={resetPw}
-              onChange={(e) => setResetPw(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-            {resetError && <p className="text-xs text-red-600 mb-2">{resetError}</p>}
-            <div className="flex gap-2 justify-end">
+          <div className="bg-white rounded-xl p-6 shadow-xl w-96 max-w-[calc(100vw-2rem)]">
+            <h3 className="text-sm font-semibold text-gray-900 mb-1">Reset Password</h3>
+            <p className="text-xs text-gray-500 mb-4">
+              The user gets a one-time link to choose their own password. It expires in 24 hours.
+            </p>
+            <button
+              onClick={sendResetLink}
+              disabled={resetSending || !resetUser || resetUser.locked}
+              className="w-full px-3 py-2 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-60 break-all"
+            >
+              {resetSending ? "Sending…" : `Email a reset link to ${resetUser?.email ?? "this user"}`}
+            </button>
+            {resetUser?.locked && (
+              <p className="text-xs text-gray-500 mt-2">This account is locked. Unlock it before sending a reset link.</p>
+            )}
+            {resetNotice && <p className="text-xs text-green-700 mt-2">{resetNotice}</p>}
+            {resetError && <p className="text-xs text-red-600 mt-2">{resetError}</p>}
+
+            {resetManual ? (
+              <div className="mt-4 pt-4 border-t border-gray-100">
+                <p className="text-xs text-gray-500 mb-2">
+                  Set a password manually. No email is sent, so you will need to give it to the user yourself.
+                </p>
+                <input
+                  type="password"
+                  placeholder="New password (min 8 chars)"
+                  value={resetPw}
+                  onChange={(e) => setResetPw(e.target.value)}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <div className="flex justify-end">
+                  <button
+                    onClick={resetPassword}
+                    className="px-3 py-1.5 text-sm border border-gray-200 text-gray-700 rounded hover:bg-gray-50"
+                  >
+                    Save password
+                  </button>
+                </div>
+              </div>
+            ) : (
               <button
-                onClick={() => setResetId(null)}
+                onClick={() => { setResetManual(true); setResetError(null) }}
+                className="mt-3 text-xs text-blue-600 hover:underline"
+              >
+                Set a password manually instead
+              </button>
+            )}
+
+            <div className="flex gap-2 justify-end mt-4">
+              <button
+                onClick={closeReset}
                 className="px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 rounded"
               >
-                Cancel
-              </button>
-              <button
-                onClick={resetPassword}
-                className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
-              >
-                Save
+                {resetNotice ? "Done" : "Cancel"}
               </button>
             </div>
           </div>
