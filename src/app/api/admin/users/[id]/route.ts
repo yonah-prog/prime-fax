@@ -2,6 +2,7 @@ import { db } from "@/lib/db"
 import { users } from "@/lib/db/schema"
 import { audit } from "@/lib/audit"
 import { requireAdmin } from "@/lib/require-admin"
+import { requestPasswordReset, type PasswordResetOutcome } from "@/lib/password-reset"
 import { eq } from "drizzle-orm"
 import bcrypt from "bcryptjs"
 import { NextResponse } from "next/server"
@@ -12,6 +13,31 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   const { id } = await params
   const body = await req.json()
+
+  // Email the user a one-time set-password link. The admin never sees the link or a password.
+  if (body.sendResetLink === true) {
+    const target = await db.query.users.findFirst({ where: eq(users.id, id) })
+    if (!target) return NextResponse.json({ error: "User not found.", reason: "not_found" }, { status: 404 })
+    if (target.locked) {
+      return NextResponse.json({ error: "This account is locked. Unlock it before sending a reset link.", reason: "locked" }, { status: 409 })
+    }
+    let outcome: PasswordResetOutcome
+    try {
+      outcome = await requestPasswordReset(target.email, { userId: session!.user?.id, email: session!.user?.email })
+    } catch (e) {
+      console.error("[admin-users] reset link failed:", e instanceof Error ? e.message : e)
+      return NextResponse.json({ error: "Could not create a reset link. Try again.", reason: "error" }, { status: 500 })
+    }
+    if (outcome === "sent") return NextResponse.json({ ok: true, emailSent: true })
+    if (outcome === "throttled") {
+      return NextResponse.json({ error: "A reset link was already sent to this user in the last minute. Wait a minute and try again.", reason: "throttled" }, { status: 429 })
+    }
+    if (outcome === "send_failed") {
+      return NextResponse.json({ error: "The email could not be sent (email provider error). No link reached the user. Wait a minute and try again.", reason: "send_failed", emailSent: false }, { status: 502 })
+    }
+    // "ineligible": the account was locked or removed between the lookup above and the request.
+    return NextResponse.json({ error: "This account can't be sent a reset link (locked or removed).", reason: "ineligible" }, { status: 409 })
+  }
 
   if (body.password !== undefined) {
     if (!body.password || body.password.length < 8) {

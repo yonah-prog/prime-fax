@@ -13,20 +13,31 @@ export function hashToken(token: string): string {
 }
 
 /**
- * Emails a one-time set-password link if the address belongs to an unlocked user.
- * Says nothing either way to the caller, so the form can't be used to find accounts.
+ * What happened to a reset-link request.
+ * - sent: a link was created and the email provider accepted it.
+ * - send_failed: a link was created but the email did not go out.
+ * - throttled: a link was already issued for this user in the last minute; nothing new was created.
+ * - ineligible: no such user, or the account is locked; nothing was created.
  */
-export async function requestPasswordReset(rawEmail: string, requestedBy?: { userId?: string | null; email?: string | null }): Promise<void> {
+export type PasswordResetOutcome = "sent" | "send_failed" | "throttled" | "ineligible"
+
+/**
+ * Emails a one-time set-password link if the address belongs to an unlocked user.
+ *
+ * The outcome reveals whether an account exists, so it must only reach an authenticated admin.
+ * The public "Forgot password" route must discard it and answer the same way every time.
+ */
+export async function requestPasswordReset(rawEmail: string, requestedBy?: { userId?: string | null; email?: string | null }): Promise<PasswordResetOutcome> {
   const email = rawEmail.trim().toLowerCase()
-  if (!email) return
+  if (!email) return "ineligible"
   const user = await db.query.users.findFirst({ where: eq(users.email, email) })
-  if (!user || user.locked) return
+  if (!user || user.locked) return "ineligible"
 
   // One link a minute at most, so the form can't be used to flood an inbox.
   const recent = await db.query.passwordResetTokens.findFirst({
     where: and(eq(passwordResetTokens.userId, user.id), gt(passwordResetTokens.createdAt, new Date(Date.now() - RESEND_GAP_MS))),
   })
-  if (recent) return
+  if (recent) return "throttled"
 
   const token = randomBytes(32).toString("base64url")
   await db.insert(passwordResetTokens).values({
@@ -44,6 +55,7 @@ export async function requestPasswordReset(rawEmail: string, requestedBy?: { use
     resourceId: user.id,
     meta: { email: user.email, emailSent: sent },
   })
+  return sent ? "sent" : "send_failed"
 }
 
 /** Sets a new password from a valid, unused, unexpired link. Returns an error message or null. */
