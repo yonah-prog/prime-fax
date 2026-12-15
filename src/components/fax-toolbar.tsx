@@ -115,6 +115,8 @@ interface Props {
   showDeletedToggle?: boolean
   phoneNumbers?: { number: string; label: string | null }[]
   users?: { id: string; name: string; email?: string }[]
+  /** Optional company filter (URL param `companyId`); omitted = no dropdown. */
+  companies?: { id: string; name: string }[]
   /** IDs of the faxes currently listed — used by "Download All". */
   faxIds?: string[]
   /** The user's assigned main-line number; the number view defaults to it. */
@@ -130,6 +132,7 @@ export default function FaxToolbar({
   showDeletedToggle = false,
   phoneNumbers = [],
   users = [],
+  companies = [],
   faxIds = [],
   defaultNumber = null,
 }: Props) {
@@ -204,8 +207,12 @@ export default function FaxToolbar({
   // With no explicit number param, default the dropdown to the user's main line
   // (when it's one of the pickable numbers); otherwise show all accessible numbers.
   const hasDefault = !!defaultNumber && phoneNumbers.some((pn) => pn.number === defaultNumber)
-  const selectedNumber = searchParams.get("number") ?? (hasDefault ? (defaultNumber as string) : "all")
+  // A user/company filter suspends that default (the page does the same), so the
+  // dropdown reads "All Numbers" unless a number was explicitly picked.
   const selectedUserId = searchParams.get("userId") ?? ""
+  const selectedCompanyId = searchParams.get("companyId") ?? ""
+  const narrowed = !!selectedUserId || !!selectedCompanyId
+  const selectedNumber = searchParams.get("number") ?? (hasDefault && !narrowed ? (defaultNumber as string) : "all")
   const imageView = searchParams.get("imageView") === "1"
   const sortBy = searchParams.get("sortBy") ?? "date_desc"
   const showDeleted = searchParams.get("showDeleted") === "1"
@@ -233,6 +240,7 @@ export default function FaxToolbar({
     searchParams.get("unread") ||
     searchParams.get("number") ||
     searchParams.get("userId") ||
+    searchParams.get("companyId") ||
     searchParams.get("showDeleted")
 
   return (
@@ -294,6 +302,18 @@ export default function FaxToolbar({
               <option key={p.number} value={p.number}>
                 {p.number}{p.label ? ` — ${p.label}` : ""}{p.number === defaultNumber ? "  (Main line)" : ""}
               </option>
+            ))}
+          </select>
+        )}
+        {companies.length > 0 && (
+          <select
+            value={selectedCompanyId}
+            onChange={(e) => update("companyId", e.target.value || null)}
+            className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+          >
+            <option value="">All Companies</option>
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
         )}
