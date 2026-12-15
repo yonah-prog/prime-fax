@@ -1,6 +1,6 @@
-import { auth } from "@/auth"
 import { db } from "@/lib/db"
 import { faxes } from "@/lib/db/schema"
+import { getFaxAccess, canSeeFax } from "@/lib/fax-access"
 import { eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import { downloadFaxFile } from "@/lib/storage"
@@ -11,12 +11,13 @@ import { downloadFaxFile } from "@/lib/storage"
 // Authorization header — Telnyx's media URLs are pre-signed S3 links that
 // reject an extra auth header).
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const access = await getFaxAccess()
+  if (!access.userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   const { id } = await params
   const fax = await db.query.faxes.findFirst({ where: eq(faxes.id, id) })
-  if (!fax) return NextResponse.json({ error: "Not found" }, { status: 404 })
+  // Same answer for "no such fax" and "not yours", so ids can't be confirmed.
+  if (!fax || !canSeeFax(access, fax)) return NextResponse.json({ error: "Not found" }, { status: 404 })
   if (!fax.fileUrl) return NextResponse.json({ error: "No file attached" }, { status: 404 })
 
   const buf = await downloadFaxFile(fax.fileUrl)
