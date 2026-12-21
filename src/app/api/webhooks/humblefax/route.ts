@@ -3,9 +3,29 @@ import { faxes } from "@/lib/db/schema"
 import { e164, mapInboundStatus, mapOutboundStatus, type HFInboundFax, type HFSentFax } from "@/lib/humblefax"
 import { eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
-import { randomUUID } from "crypto"
+import { createHash, randomUUID, timingSafeEqual } from "crypto"
+
+// HumbleFax does not sign webhook deliveries, so the endpoint is protected by a
+// shared secret carried in the registered URL: /api/webhooks/humblefax?token=...
+// (src/scripts/humblefax-sync.ts registers the URL with the token attached).
+function secretsMatch(given: string, expected: string): boolean {
+  // Hash both sides so the comparison is constant-time regardless of length.
+  const a = createHash("sha256").update(given).digest()
+  const b = createHash("sha256").update(expected).digest()
+  return timingSafeEqual(a, b)
+}
 
 export async function POST(req: Request) {
+  const expected = process.env.HUMBLEFAX_WEBHOOK_SECRET
+  if (!expected) {
+    console.error("HumbleFax webhook rejected: HUMBLEFAX_WEBHOOK_SECRET is not configured")
+    return NextResponse.json({ error: "Webhook not configured" }, { status: 503 })
+  }
+  const given = new URL(req.url).searchParams.get("token") ?? ""
+  if (!given || !secretsMatch(given, expected)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
   let body: { type?: string; data?: Record<string, unknown> }
   try { body = await req.json() } catch { return NextResponse.json({ error: "Bad JSON" }, { status: 400 }) }
 

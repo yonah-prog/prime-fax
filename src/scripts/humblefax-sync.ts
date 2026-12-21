@@ -90,7 +90,7 @@ async function syncInbound() {
   console.log(`  Found ${all.length} inbound faxes`)
 
   let added = 0
-  let skipped = 0
+  const skipped = 0
 
   for (const f of all) {
     await db
@@ -175,9 +175,20 @@ async function registerWebhook() {
     console.log("  SKIP — NEXT_PUBLIC_APP_URL is localhost; deploy first, then re-run to register webhook")
     return
   }
-  const url = `${appUrl}/api/webhooks/humblefax`
+  // HumbleFax does not sign deliveries; the receiving route requires this shared
+  // secret as a ?token= query param, so it must be part of the registered URL.
+  const secret = process.env.HUMBLEFAX_WEBHOOK_SECRET
+  if (!secret) {
+    console.log("  SKIP — HUMBLEFAX_WEBHOOK_SECRET is not set; the webhook route would reject every delivery")
+    return
+  }
+  const url = `${appUrl.replace(/\/+$/, "")}/api/webhooks/humblefax?token=${encodeURIComponent(secret)}`
   const result = await hfRegisterWebhook(url)
-  console.log("  Result:", JSON.stringify(result))
+  // The response may echo the registered URL — never print the token.
+  const printable = JSON.stringify(result)
+    .split(encodeURIComponent(secret)).join("[REDACTED]")
+    .split(secret).join("[REDACTED]")
+  console.log("  Result:", printable)
 }
 
 // ── MAIN ──────────────────────────────────────────────────────────────────────
